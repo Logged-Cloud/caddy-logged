@@ -1,0 +1,85 @@
+services:
+
+  caddy-logged-app:
+    image: php:8.4-fpm-alpine
+    container_name: caddy-logged-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./src:/var/www/html
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    environment:
+      - APP_NAME=Caddy Studio
+      - APP_ENV=production
+      - APP_DEBUG=false
+      - APP_URL=https://caddy.logged.cloud
+      - DB_CONNECTION=mysql
+      - DB_HOST=caddy-logged-db
+      - DB_PORT=3306
+      - DB_DATABASE=caddy-logged
+      - DB_USERNAME=caddy-logged
+      - DB_PASSWORD=secret
+      - REDIS_HOST=caddy-logged-redis
+      - CACHE_STORE=redis
+      - SESSION_DRIVER=redis
+      - QUEUE_CONNECTION=sync
+      # The demo manages a THROWAWAY Caddy in this stack, never production.
+      - CADDY_ADMIN_URL=http://caddy-logged-sandbox:2019
+      - CADDY_ADMIN_SERVER=srv0
+      - CADDY_STUDIO_DRIFT=false
+    networks:
+      - internal
+
+  caddy-logged-nginx:
+    image: nginx:alpine
+    container_name: caddy-logged-nginx
+    restart: unless-stopped
+    ports:
+      - "8108:80"
+    volumes:
+      - ./src:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - caddy-logged-app
+    networks:
+      - internal
+
+  # Sandbox Caddy · the demo's Apply / drift target. Isolated from the
+  # production ingress · the worst a visitor can do is rewrite this.
+  caddy-logged-sandbox:
+    image: caddy:2-alpine
+    container_name: caddy-logged-sandbox
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/caddy.json"]
+    volumes:
+      - ./docker/caddy/caddy.json:/etc/caddy/caddy.json:ro
+    networks:
+      - internal
+
+  caddy-logged-db:
+    image: mysql:8
+    container_name: caddy-logged-db
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=caddy-logged
+      - MYSQL_USER=caddy-logged
+      - MYSQL_PASSWORD=secret
+      - MYSQL_ROOT_PASSWORD=rootsecret
+    volumes:
+      - caddy-logged-db-data:/var/lib/mysql
+    networks:
+      - internal
+
+  caddy-logged-redis:
+    image: redis:alpine
+    container_name: caddy-logged-redis
+    restart: unless-stopped
+    networks:
+      - internal
+
+volumes:
+  caddy-logged-db-data:
+
+networks:
+  internal:
+    driver: bridge

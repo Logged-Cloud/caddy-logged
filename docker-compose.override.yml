@@ -1,0 +1,6 @@
+services:
+  caddy-logged-app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    image: caddy-logged-app-local
